@@ -1,5 +1,10 @@
-   pipeline {
+pipeline {
     agent any
+
+    options {
+        disableConcurrentBuilds()
+        timestamps()
+    }
 
     environment {
         PATH = "${WORKSPACE}/tools/node/bin:${env.PATH}"
@@ -20,7 +25,7 @@
         stage('Setup Node.js') {
             steps {
                 sh '''
-                    set -e
+                    set -eu
 
                     if [ ! -x "$WORKSPACE/tools/node/bin/node" ]; then
                         echo "Downloading Node.js..."
@@ -56,7 +61,7 @@
             steps {
                 dir('backend') {
                     sh '''
-                        set -e
+                        set -eu
 
                         echo "Checking backend JavaScript files..."
 
@@ -108,7 +113,7 @@
                         passwordVariable: 'DOCKERHUB_TOKEN'
                     )
                 ]) {
-                    sh '''
+                    sh '''#!/bin/bash
                         set -euo pipefail
                         set +x
 
@@ -116,13 +121,17 @@
 
                         IMAGE_TAG=$(git rev-parse --short=12 HEAD)
 
+                        SSH_OPTIONS=(
+                            -i "$SSH_KEY"
+                            -o IdentitiesOnly=yes
+                            -o StrictHostKeyChecking=accept-new
+                        )
+
                         echo "======================================"
                         echo "Deploying commit: $IMAGE_TAG"
                         echo "======================================"
 
-                        SSH_OPTIONS="-i $SSH_KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
-
-                        echo "Transferring source code to Azure..."
+                        echo "Transferring application source to Azure..."
 
                         tar -czf - \
                             --exclude=node_modules \
@@ -137,19 +146,20 @@
                             frontend \
                             docker-compose.prod.yml \
                             ansible/remote-deploy.sh |
-                        ssh $SSH_OPTIONS \
+                        ssh "${SSH_OPTIONS[@]}" \
                             "$AZURE_HOST" \
-                            "mkdir -p $AZURE_SOURCE_DIR && tar -xzf - -C $AZURE_SOURCE_DIR"
+                            "mkdir -p '$AZURE_SOURCE_DIR' && tar -xzf - -C '$AZURE_SOURCE_DIR'"
 
                         echo "Making deployment script executable..."
 
-                        ssh $SSH_OPTIONS \
+                        ssh "${SSH_OPTIONS[@]}" \
                             "$AZURE_HOST" \
-                            "chmod +x $AZURE_SOURCE_DIR/ansible/remote-deploy.sh"
+                            "chmod +x '$AZURE_SOURCE_DIR/ansible/remote-deploy.sh'"
 
                         cleanup() {
                             echo "Logging out from Docker Hub..."
-                            ssh $SSH_OPTIONS \
+
+                            ssh "${SSH_OPTIONS[@]}" \
                                 "$AZURE_HOST" \
                                 "sudo -n docker logout" \
                                 >/dev/null 2>&1 || true
@@ -160,15 +170,15 @@
                         echo "Authenticating Azure with Docker Hub..."
 
                         printf '%s' "$DOCKERHUB_TOKEN" |
-                        ssh $SSH_OPTIONS \
+                        ssh "${SSH_OPTIONS[@]}" \
                             "$AZURE_HOST" \
                             "sudo -n docker login --username '$DOCKERHUB_USER' --password-stdin"
 
                         echo "Starting remote deployment..."
 
-                        ssh $SSH_OPTIONS \
+                        ssh "${SSH_OPTIONS[@]}" \
                             "$AZURE_HOST" \
-                            "sudo -n bash $AZURE_SOURCE_DIR/ansible/remote-deploy.sh $IMAGE_TAG"
+                            "sudo -n bash '$AZURE_SOURCE_DIR/ansible/remote-deploy.sh' '$IMAGE_TAG'"
 
                         echo "Azure deployment completed successfully!"
                     '''
@@ -190,4 +200,4 @@
             echo 'Jenkins pipeline execution finished.'
         }
     }
-}
+}          
