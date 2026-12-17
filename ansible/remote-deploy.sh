@@ -11,7 +11,10 @@ IMAGE_TAG="${1:?Usage: remote-deploy.sh <git-commit-tag>}"
 
 # Run Docker commands with the permissions verified on Azure.
 docker_cmd() {
-    sudo -n docker "$@"
+    sudo -n env \
+        BACKEND_IMAGE="${BACKEND_IMAGE:-}" \
+        FRONTEND_IMAGE="${FRONTEND_IMAGE:-}" \
+        docker "$@"
 }
 
 echo "======================================"

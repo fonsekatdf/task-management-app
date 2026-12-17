@@ -1,9 +1,11 @@
-pipeline {
+   pipeline {
     agent any
 
     environment {
         PATH = "${WORKSPACE}/tools/node/bin:${env.PATH}"
         NODE_VERSION = "v22.16.0"
+        AZURE_HOST = "azureuser@85.211.250.46"
+        AZURE_SOURCE_DIR = "/opt/task-management-source"
     }
 
     stages {
@@ -26,12 +28,12 @@ pipeline {
                         mkdir -p "$WORKSPACE/tools/node"
 
                         curl -fL \
-                        https://nodejs.org/dist/v22.16.0/node-v22.16.0-linux-x64.tar.xz \
-                        -o "$WORKSPACE/node.tar.xz"
+                            https://nodejs.org/dist/v22.16.0/node-v22.16.0-linux-x64.tar.xz \
+                            -o "$WORKSPACE/node.tar.xz"
 
                         tar -xJf "$WORKSPACE/node.tar.xz" \
-                        --strip-components=1 \
-                        -C "$WORKSPACE/tools/node"
+                            --strip-components=1 \
+                            -C "$WORKSPACE/tools/node"
 
                         rm "$WORKSPACE/node.tar.xz"
                     fi
@@ -49,7 +51,6 @@ pipeline {
                 }
             }
         }
-
 
         stage('Backend Syntax Validation') {
             steps {
@@ -69,7 +70,6 @@ pipeline {
                 }
             }
         }
-
 
         stage('Install Frontend Dependencies') {
             steps {
@@ -94,15 +94,96 @@ pipeline {
                 }
             }
         }
+
+        stage('Deploy to Azure') {
+            steps {
+                withCredentials([
+                    file(
+                        credentialsId: 'azure-vm-ssh-file',
+                        variable: 'SSH_KEY'
+                    ),
+                    usernamePassword(
+                        credentialsId: 'dockerhub-credentials',
+                        usernameVariable: 'DOCKERHUB_USER',
+                        passwordVariable: 'DOCKERHUB_TOKEN'
+                    )
+                ]) {
+                    sh '''
+                        set -euo pipefail
+                        set +x
+
+                        chmod 600 "$SSH_KEY"
+
+                        IMAGE_TAG=$(git rev-parse --short=12 HEAD)
+
+                        echo "======================================"
+                        echo "Deploying commit: $IMAGE_TAG"
+                        echo "======================================"
+
+                        SSH_OPTIONS="-i $SSH_KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+
+                        echo "Transferring source code to Azure..."
+
+                        tar -czf - \
+                            --exclude=node_modules \
+                            --exclude=dist \
+                            --exclude=.git \
+                            --exclude='.env' \
+                            --exclude='.env.*' \
+                            --exclude='*.tfstate*' \
+                            --exclude='*.tfvars' \
+                            --exclude='*.tfplan' \
+                            backend \
+                            frontend \
+                            docker-compose.prod.yml \
+                            ansible/remote-deploy.sh |
+                        ssh $SSH_OPTIONS \
+                            "$AZURE_HOST" \
+                            "mkdir -p $AZURE_SOURCE_DIR && tar -xzf - -C $AZURE_SOURCE_DIR"
+
+                        echo "Making deployment script executable..."
+
+                        ssh $SSH_OPTIONS \
+                            "$AZURE_HOST" \
+                            "chmod +x $AZURE_SOURCE_DIR/ansible/remote-deploy.sh"
+
+                        cleanup() {
+                            echo "Logging out from Docker Hub..."
+                            ssh $SSH_OPTIONS \
+                                "$AZURE_HOST" \
+                                "sudo -n docker logout" \
+                                >/dev/null 2>&1 || true
+                        }
+
+                        trap cleanup EXIT
+
+                        echo "Authenticating Azure with Docker Hub..."
+
+                        printf '%s' "$DOCKERHUB_TOKEN" |
+                        ssh $SSH_OPTIONS \
+                            "$AZURE_HOST" \
+                            "sudo -n docker login --username '$DOCKERHUB_USER' --password-stdin"
+
+                        echo "Starting remote deployment..."
+
+                        ssh $SSH_OPTIONS \
+                            "$AZURE_HOST" \
+                            "sudo -n bash $AZURE_SOURCE_DIR/ansible/remote-deploy.sh $IMAGE_TAG"
+
+                        echo "Azure deployment completed successfully!"
+                    '''
+                }
+            }
+        }
     }
 
     post {
         success {
-            echo 'Task Management App CI completed successfully!'
+            echo 'Task Management App CI/CD completed successfully!'
         }
 
         failure {
-            echo 'Task Management App CI failed. Check the console output.'
+            echo 'Task Management App CI/CD failed. Check the console output.'
         }
 
         always {
