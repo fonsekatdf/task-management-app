@@ -4,3 +4,35 @@ node_modules/
 !.env.example
 dist/
 
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfvars
+!example.tfvars
+crash.log
+crash.*.log
+
+# Terraform plans
+*.tfplan
+
+# SSH private keys
+*.pem
+*.key
+
+# Ansible
+ansible/*.retry
+
+# Terraform local files
+*.tfstate.backup
+
+# Ansible
+ansible/*.retry
+ansible/inventory/*.ini
+ansible/group_vars/*vault*
+
+# SSH keys
+id_rsa
+id_ed25519
+terraform/tfplan
+ansible/inventory.ini
