@@ -261,11 +261,12 @@
   padding: 0 22px;
   font-size: 15px;
   font-weight: 700;
-  color: var(--cream);
-  background: var(--ink);
+  color: var(--ink);
+  background: var(--coral);
   border: 1px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
   cursor: pointer;
-  transition: transform 0.12s, box-shadow 0.12s;
+  transition: background 0.12s, transform 0.12s, box-shadow 0.12s;
 }
 
 .task-form button::before {
@@ -280,8 +281,9 @@
 }
 
 .task-form button:hover {
+  background: var(--yellow);
   transform: translate(-2px, -2px);
-  box-shadow: 4px 4px 0 var(--coral);
+  box-shadow: 5px 5px 0 var(--ink);
 }
 
 .task-form button:active {
