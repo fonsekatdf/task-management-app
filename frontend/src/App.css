@@ -58,7 +58,7 @@
   font-size: 14px;
   font-weight: 700;
   color: var(--ink);
-  background: transparent;
+  background: var(--coral);
   border: 1px solid var(--ink);
   cursor: pointer;
   transition: background 0.12s, transform 0.12s, box-shadow 0.12s;
@@ -74,7 +74,7 @@
 }
 
 .logout-btn:hover {
-  background: var(--coral);
+  background: var(--yellow);
   transform: translate(-2px, -2px);
   box-shadow: 3px 3px 0 var(--ink);
 }
