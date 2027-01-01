@@ -26,19 +26,28 @@ const TaskForm = ({ addTask }) => {
 
   return (
     <form className="task-form" onSubmit={handleSumbit}>
+      <div className="task-form-heading">
+        <div>
+          <p className="eyebrow">Quick capture</p>
+          <h2>What's on your list?</h2>
+        </div>
+        <span className="task-form-badge">+ New task</span>
+      </div>
       <input
         type="text"
-        placeholder="Task title"
+        aria-label="Task title"
+        placeholder="Give your task a clear title"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
       />
       <textarea
-        placeholder="Task description"
+        aria-label="Task description"
+        placeholder="Add a few details (optional)"
         value={description}
         onChange={(e) => setDescription(e.target.value)}
       />
 
-      <button type="submit">Add Task</button>
+      <button type="submit">Add task</button>
     </form>
   );
 };
