@@ -92,7 +92,7 @@ const Tasks = () => {
       <header className="app-header">
         <div className="brand">
           <span className="brand-mark">✓</span>
-          <span className="brand-name">Task Manager - DayList</span>
+          <span className="brand-name">Task Manager - Group 16</span>
         </div>
 
         <div className="header-user">
