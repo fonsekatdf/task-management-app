@@ -174,6 +174,19 @@ pipeline {
                             "$AZURE_HOST" \
                             "sudo -n docker login --username '$DOCKERHUB_USER' --password-stdin"
 
+                        BACKEND_IMAGE="fonsekatdf/task-management-backend"
+                        FRONTEND_IMAGE="fonsekatdf/task-management-frontend"
+
+                        echo "Building Docker images on Azure..."
+
+                        ssh "${SSH_OPTIONS[@]}" "$AZURE_HOST" \
+                            "cd '$AZURE_SOURCE_DIR' && sudo -n docker build -t $BACKEND_IMAGE:$IMAGE_TAG -t $BACKEND_IMAGE:latest ./backend && sudo -n docker build -t $FRONTEND_IMAGE:$IMAGE_TAG -t $FRONTEND_IMAGE:latest ./frontend"
+
+                        echo "Pushing Docker images to Docker Hub..."
+
+                        ssh "${SSH_OPTIONS[@]}" "$AZURE_HOST" \
+                            "sudo -n docker push $BACKEND_IMAGE:$IMAGE_TAG && sudo -n docker push $BACKEND_IMAGE:latest && sudo -n docker push $FRONTEND_IMAGE:$IMAGE_TAG && sudo -n docker push $FRONTEND_IMAGE:latest"
+
                         echo "Starting remote deployment..."
 
                         ssh "${SSH_OPTIONS[@]}" \
@@ -200,4 +213,4 @@ pipeline {
             echo 'Jenkins pipeline execution finished.'
         }
     }
-}          
+}
